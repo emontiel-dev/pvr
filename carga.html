@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <!-- =================================================================== -->
+    <!--                       METADATOS ESENCIALES                          -->
+    <!-- =================================================================== -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Análisis de Carga de Pollo</title>
+
+    <!-- =================================================================== -->
+    <!--                  METADATOS PWA Y EXPERIENCIA MÓVIL                  -->
+    <!-- =================================================================== -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#6D9773">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e1e1e">
+    <meta name="description" content="Visor interactivo de análisis de costos y composición para cargas de pollo, con capacidad offline.">
+    
+    <!-- Icono de la App (SVG embebido como Data URL) -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%236D9773'/%3E%3Cpath fill='white' d='M50,25 C69,25 80,45 80,60 C80,70 70,80 60,80 C65,70 60,65 55,60 C50,55 45,60 40,65 C35,70 30,75 20,75 C10,75 15,65 20,60 C25,55 31,35 50,25 Z'/%3E%3C/svg%3E">
+    
+    <!-- Manifest Web App (Se asignará dinámicamente con JS) -->
+    <link rel="manifest" id="manifest">
+
+    <!-- =================================================================== -->
+    <!--                      IMPORTACIÓN DE CDN (RECURSOS)                  -->
+    <!-- =================================================================== -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" xintegrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoVBL5gI9kLmbG0CzdlIQroYYEntgA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" xintegrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <!-- =================================================================== -->
+    <!--                         CSS EMBEBIDO                                -->
+    <!-- =================================================================== -->
+    <style>
+        :root {
+            --clr-bg-primary: #f8f9fa; --clr-bg-secondary: #ffffff;
+            --clr-text-primary: #212529; --clr-text-secondary: #6c757d;
+            --clr-accent-primary: #6D9773; --clr-accent-secondary: #386641;
+            --clr-border-primary: #dee2e6; --clr-shadow: rgba(0, 0, 0, 0.05);
+            --font-family-base: 'National Park', sans-serif;
+            --fs-xs: 0.75rem; --fs-s: 0.875rem; --fs-m: 1rem; --fs-l: 1.125rem; --fs-xl: 1.25rem;
+            --fw-regular: 400; --fw-medium: 500; --fw-bold: 700;
+            --space-s: 0.5rem; --space-m: 1rem; --space-l: 1.5rem;
+            --radius-m: 8px; --radius-l: 12px;
+            --shadow-m: 0 4px 12px var(--clr-shadow);
+            --transition-base: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            --toolbar-height: 70px;
+        }
+
+        /* Bloque CSS para Modo Oscuro basado en preferencia del sistema */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --clr-bg-primary: #121212; --clr-bg-secondary: #1e1e1e;
+                --clr-text-primary: #e0e0e0; --clr-text-secondary: #a0a0a0;
+                --clr-accent-primary: #a7c957; --clr-accent-secondary: #f2e8cf;
+                --clr-border-primary: #333333; --clr-shadow: rgba(0, 0, 0, 0.2);
+            }
+        }
+        
+        /* Modificaciones para forzar el modo oscuro manualmente (sobreescribe la media query) */
+        html[data-theme='dark'] {
+            --clr-bg-primary: #121212; --clr-bg-secondary: #1e1e1e;
+            --clr-text-primary: #e0e0e0; --clr-text-secondary: #a0a0a0;
+            --clr-accent-primary: #a7c957; --clr-accent-secondary: #f2e8cf;
+            --clr-border-primary: #333333; --clr-shadow: rgba(0, 0, 0, 0.2);
+        }
+
+        /* Modificaciones para forzar el modo claro manualmente (sobreescribe la media query) */
+        html[data-theme='light'] {
+            --clr-bg-primary: #f8f9fa; --clr-bg-secondary: #ffffff;
+            --clr-text-primary: #212529; --clr-text-secondary: #6c757d;
+            --clr-accent-primary: #6D9773; --clr-accent-secondary: #386641;
+            --clr-border-primary: #dee2e6; --clr-shadow: rgba(0, 0, 0, 0.05);
+        }
+        
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; font: inherit; }
+        html { line-height: 1.5; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; }
+        body { height: 100dvh; font-family: var(--font-family-base); -webkit-font-smoothing: antialiased; background-color: var(--clr-bg-primary); color: var(--clr-text-primary); display: flex; flex-direction: column; }
+        ul, ol { list-style: none; }
+        button { appearance: none; -webkit-appearance: none; border: none; background-color: transparent; outline: none; cursor: pointer; }
+
+        .header { background-color: var(--clr-bg-secondary); padding: var(--space-m); text-align: center; flex-shrink: 0; border-bottom: 1px solid var(--clr-border-primary); z-index: 10; }
+        .header h1 { font-size: var(--fs-l); font-weight: var(--fw-bold); color: var(--clr-accent-primary); }
+        .header .subtitle { font-size: var(--fs-s); color: var(--clr-text-secondary); }
+
+        main { flex-grow: 1; overflow-y: auto; padding: var(--space-m); padding-bottom: calc(var(--toolbar-height) + var(--space-m)); }
+
+        /* --- ESTILOS DE TARJETA CORREGIDOS --- */
+        .card {
+            background-color: var(--clr-bg-secondary);
+            border-radius: var(--radius-l);
+            margin-bottom: var(--space-l);
+            box-shadow: var(--shadow-m);
+            border: 1px solid var(--clr-border-primary);
+            transition: var(--transition-base);
+            
+            /* Lógica Flexbox para controlar el layout interno */
+            display: flex;
+            flex-direction: column;
+            max-height: 80vh; /* Límite de altura para evitar que una tarjeta ocupe toda la pantalla */
+        }
+
+        .card-header {
+            padding: var(--space-m);
+            font-size: var(--fs-l);
+            font-weight: var(--fw-medium);
+            border-bottom: 1px solid var(--clr-border-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0; /* Evita que el header se encoja */
+        }
+        .card-header.collapsible { cursor: pointer; }
+        .card-header.collapsible:hover { background-color: var(--clr-shadow); }
+        
+        /* El cuerpo de la tarjeta es ahora el contenedor de scroll */
+        .card-body {
+            padding: var(--space-m);
+            overflow-y: auto; /* PERMITE EL SCROLL INTERNO */
+        }
+        
+        /* La animación de colapso se aplica al cuerpo */
+        .card-body.collapsible-content {
+            max-height: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            overflow: hidden; /* Ocultar overflow durante la animación */
+            transition: max-height 0.4s ease-out, padding 0.4s ease-out;
+        }
+
+        .card-body.collapsible-content[aria-hidden="false"] {
+            max-height: 100%; /* Permitir que crezca hasta el límite del flexbox */
+            padding: var(--space-m);
+            transition: max-height 0.5s ease-in, padding 0.5s ease-in;
+            overflow-y: auto; /* Restaurar el scroll cuando está abierto */
+        }
+        /* --- FIN DE ESTILOS CORREGIDOS --- */
+
+        .data-list li { display: flex; justify-content: space-between; align-items: center; padding: var(--space-s) 0; border-bottom: 1px solid var(--clr-border-primary); }
+        .data-list li:last-child { border-bottom: none; }
+        .data-list .label { color: var(--clr-text-secondary); font-size: var(--fs-s); padding-right: var(--space-m); }
+        .data-list .value { font-weight: var(--fw-medium); text-align: right; }
+        .value.highlight { color: var(--clr-accent-secondary); font-weight: var(--fw-bold); font-size: var(--fs-l); }
+        
+        .sub-card { background-color: var(--clr-bg-primary); border: 1px solid var(--clr-border-primary); border-radius: var(--radius-m); margin-top: var(--space-m); }
+        .sub-card .card-header { font-size: var(--fs-m); padding: calc(var(--space-s) + 2px) var(--space-m); }
+        .sub-card .card-body { padding: var(--space-s) var(--space-m); overflow-y: visible; } /* Sub-cards no necesitan scroll propio */
+        .footnote { font-size: var(--fs-xs); color: var(--clr-text-secondary); margin-top: var(--space-s); padding: var(--space-s); background-color: var(--clr-bg-primary); border-radius: var(--radius-m); }
+
+        .mini-card { border: 1px dashed var(--clr-border-primary); border-radius: var(--radius-m); margin-top: var(--space-m); }
+        .mini-card-header { padding: var(--space-s) var(--space-m); font-weight: var(--fw-bold); }
+
+        .material-symbols-rounded { font-size: 24px; transition: transform 0.3s ease-in-out; vertical-align: middle; }
+        .collapsible[aria-expanded="false"] .icon-toggle { transform: rotate(0deg); }
+        .collapsible[aria-expanded="true"] .icon-toggle { transform: rotate(180deg); }
+
+        .toolbar { position: fixed; bottom: 0; left: 0; right: 0; height: var(--toolbar-height); background-color: var(--clr-bg-secondary); border-top: 1px solid var(--clr-border-primary); box-shadow: 0 -4px 12px var(--clr-shadow); display: flex; justify-content: space-around; align-items: center; z-index: 1000; }
+        .tool-button { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--clr-text-secondary); font-size: var(--fs-xs); padding: var(--space-s); border-radius: var(--radius-m); transition: var(--transition-base); flex: 1; }
+        .tool-button:hover, .tool-button:focus-visible { color: var(--clr-accent-primary); background-color: var(--clr-shadow); }
+        .tool-button.active { color: var(--clr-accent-primary); }
+
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.8); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: var(--fs-l); color: var(--clr-text-primary); transition: opacity 0.3s; opacity: 0; pointer-events: none; }
+        #loader.show { opacity: 1; pointer-events: all; }
+        #loader .spinner { border: 4px solid var(--clr-accent-primary); border-top: 4px solid transparent; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <h1>Análisis de Carga</h1>
+        <p class="subtitle" id="carga-id-subtitle">Cargando datos...</p>
+    </header>
+
+    <main id="report-container">
+        <!-- El contenido se generará dinámicamente con JavaScript -->
+    </main>
+    
+    <div class="toolbar">
+        <button id="btn-theme" class="tool-button" aria-label="Cambiar tema claro/oscuro">
+            <i class="material-symbols-rounded" id="theme-icon">dark_mode</i><span id="theme-text">Oscuro</span>
+        </button>
+        <button id="btn-png" class="tool-button" aria-label="Exportar como imagen PNG">
+            <i class="material-symbols-rounded">image</i><span>PNG</span>
+        </button>
+        <button id="btn-pdf" class="tool-button" aria-label="Exportar como documento PDF">
+            <i class="material-symbols-rounded">picture_as_pdf</i><span>PDF</span>
+        </button>
+        <button id="btn-whatsapp" class="tool-button" aria-label="Compartir en WhatsApp">
+            <i class="material-symbols-rounded">share</i><span>Compartir</span>
+        </button>
+    </div>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p style="margin-top: 10px;">Generando archivo...</p>
+    </div>
+
+    <!-- =================================================================== -->
+    <!--                         JAVASCRIPT EMBEBIDO                         -->
+    <!-- =================================================================== -->
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // ===================================================================
+        //                             DATOS DE REPORTE
+        // ===================================================================
+        const reportData = [
+          { "cargas": { "d43c22e8": { "info_carga": { "fecha_llegada": "12/11/2025", "proveedor_id": "pr002", "cantidad_solicitada": 450, "merma_por_traslado": 2, "tamanio_promedio_pollo_kg": 2.9, "precio_vivo_por_kg": 27 }, "calculos": { "calculos_para_carga": { "peso_total_carga_kg": 1305, "costo_total_carga": 35235, "cantidad_recibida_pollos": 448 }, "calculos_para_un_pollo_ud": { "pollo_vivo": { "peso_pollo_vivo_kg": 2.9, "costo_pollo_vivo_ud": 78.6496, "costo_pollo_vivo_kg_ajuste": 27.1205 }, "pollo_canal": { "peso_pollo_canal_kg": 2.262, "costo_pollo_canal_ud": 112.8, "costo_pollo_canal_kg": 49.8674, "composicion_de_pollo_canal": { "pech": { "no_piezas": 1, "peso_kg": 0.7917, "costo_total_ud": 56.4, "costo_por_kg": 71.2391, "composicion": { "pp_pech": { "peso_kg": 0.5938, "costo_total_ud": 56.4, "costo_por_kg": 94.9855 }, "dsp_pech": { "peso_kg": 0.1979, "costo_total_ud": 0, "costo_por_kg": 0, "costo_total_ud_referencia": 2.82, "costo_por_kg_referencia": 14.2496 } } }, "pm": { "no_piezas": 2, "peso_pieza_kg": 0.3393, "peso_kg": 0.6786, "costo_total_ud": 27.072, "costo_por_kg": 39.8939, "composicion": { "pg": { "no_piezas": 2, "peso_pieza_kg": 0.15945, "peso_kg": 0.3189, "costo_total_ud": 13.8067, "costo_por_kg": 43.2891 }, "msl": { "no_piezas": 2, "peso_pieza_kg": 0.17985, "peso_kg": 0.3597, "costo_total_ud": 13.2653, "costo_por_kg": 36.883 } } }, "al": { "no_piezas": 2, "peso_pieza_kg": 0.1018, "peso_kg": 0.2036, "costo_total_ud": 12.972, "costo_por_kg": 63.7194 }, "cd": { "no_piezas": 1, "peso_pieza_kg": 0.181, "peso_kg": 0.181, "costo_total_ud": 5.076, "costo_por_kg": 28.0504 }, "h": { "no_piezas": 1, "peso_pieza_kg": 0.1583, "peso_kg": 0.1583, "costo_total_ud": 4.512, "costo_por_kg": 28.4956 }, "mhg": { "no_piezas": 1, "peso_pieza_kg": 0.1131, "peso_kg": 0.1131, "costo_total_ud": 1.692, "costo_por_kg": 14.9602 }, "pt": { "no_piezas": 2, "peso_pieza_kg": 0.03395, "peso_kg": 0.0679, "costo_total_ud": 3.948, "costo_por_kg": 58.1786 }, "cbz": { "no_piezas": 1, "peso_pieza_kg": 0.0679, "peso_kg": 0.0679, "costo_total_ud": 1.128, "costo_por_kg": 16.6225 } } }, "cortes": { "srt": { "no_piezas": 6, "peso_kg_corte": 0.9387, "costo_corte": 38.07, "costo_kg_corte": 40.5548, "composicion": { "pg": { "no_piezas": 2, "peso_kg": 0.3189, "costo": 13.8067 }, "msl": { "no_piezas": 2, "peso_kg": 0.3597, "costo": 13.2653 }, "al": { "no_piezas": 1, "peso_kg": 0.1018, "costo": 6.486 }, "h": { "no_piezas": 1, "peso_kg": 0.1583, "costo": 4.512 } } } } } } } } },
+          { "simbologia": { "composicion_pollo": { "pech": "Pechuga", "pm": "Perniles", "al": "Alas", "cd": "Cadera", "h": "Huacal", "mhg": "Molleja/Hígado", "pt": "Patas", "cbz": "Cabeza" }, "subproductos": { "pp_pech": "Pulpa de Pechuga", "dsp_pech": "Piel y Hueso", "pg": "Pierna", "msl": "Muslo" }, "cortes": { "srt": "Surtida" } } }
+        ];
+
+        const data = reportData[0];
+        const symbology = reportData[1].simbologia;
+        const cargaIdToShow = 'd43c22e8';
+        const { jsPDF } = window.jspdf;
+
+        // ===================================================================
+        //                         FUNCIONES DE TEMA (Sin cambios)
+        // ===================================================================
+        const THEME_KEY = 'color-theme';
+        
+        /**
+         * Aplica el tema guardado o detectado por el sistema.
+         */
+        const applyTheme = (theme) => {
+            const html = document.documentElement;
+            const themeIcon = document.getElementById('theme-icon');
+            const themeText = document.getElementById('theme-text');
+
+            if (theme === 'dark') {
+                html.setAttribute('data-theme', 'dark');
+                if (themeIcon) themeIcon.textContent = 'light_mode';
+                if (themeText) themeText.textContent = 'Claro';
+            } else if (theme === 'light') {
+                html.setAttribute('data-theme', 'light');
+                if (themeIcon) themeIcon.textContent = 'dark_mode';
+                if (themeText) themeText.textContent = 'Oscuro';
+            } else {
+                 // Si no hay preferencia guardada, usamos la del sistema
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (prefersDark) {
+                    html.setAttribute('data-theme', 'dark');
+                    if (themeIcon) themeIcon.textContent = 'light_mode';
+                    if (themeText) themeText.textContent = 'Claro';
+                } else {
+                    html.setAttribute('data-theme', 'light');
+                    if (themeIcon) themeIcon.textContent = 'dark_mode';
+                    if (themeText) themeText.textContent = 'Oscuro';
+                }
+            }
+        };
+
+        /**
+         * Inicializa el tema leyendo desde localStorage.
+         */
+        const initTheme = () => {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            applyTheme(savedTheme);
+
+            // Escuchar cambios del sistema si no hay override manual
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+                if (!localStorage.getItem(THEME_KEY)) {
+                    applyTheme(e.matches ? 'dark' : 'light');
+                }
+            });
+            
+            // Toggle manual del tema
+            const themeButton = document.getElementById('btn-theme');
+            if (themeButton) {
+                themeButton.addEventListener('click', () => {
+                    const currentTheme = document.documentElement.getAttribute('data-theme');
+                    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+                    
+                    localStorage.setItem(THEME_KEY, newTheme);
+                    applyTheme(newTheme);
+                });
+            }
+        };
+
+
+        // ===================================================================
+        //                         FUNCIONES DE FORMATO (Sin cambios)
+        // ===================================================================
+        const formatKey = key => key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        const formatCurrency = value => value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        const formatWeight = value => `${Number(value).toFixed(4)} kg`;
+        
+        const formatValue = (key, value) => {
+            if (typeof value !== 'number') return value;
+            if (key.includes('costo') || key.includes('precio')) return formatCurrency(value);
+            if (key.includes('kg')) return formatWeight(value);
+            return value;
+        };
+
+        // ===================================================================
+        //                         FUNCIONES DE RENDERIZADO (Sin cambios)
+        // ===================================================================
+
+        const createDataListHTML = (obj) => {
+            let listHTML = '<ul class="data-list">';
+            for (const [key, value] of Object.entries(obj)) {
+                if (typeof value === 'object' && value !== null || key.includes('referencia')) continue;
+                listHTML += `<li><span class="label">${formatKey(key)}</span><span class="value">${formatValue(key, value)}</span></li>`;
+            }
+            return listHTML + '</ul>';
+        };
+
+        const renderReport = (cargaId) => {
+            const container = document.getElementById('report-container');
+            const carga = data.cargas[cargaId];
+            if (!carga) {
+                container.innerHTML = '<div class="card"><div class="card-body"><p>Error: Carga no encontrada.</p></div></div>';
+                return;
+            }
+            
+            document.getElementById('carga-id-subtitle').textContent = `ID: ${cargaId}`;
+            
+            const { info_carga, calculos } = carga;
+            const { calculos_para_carga, calculos_para_un_pollo_ud } = calculos;
+            
+            let html = `<div class="card">
+                <div class="card-header">Información General</div>
+                <div class="card-body">${createDataListHTML(info_carga)}</div>
+            </div>
+            <div class="card">
+                <div class="card-header">Resumen de la Carga</div>
+                <div class="card-body">${createDataListHTML(calculos_para_carga)}</div>
+            </div>`;
+            
+            const pollo = calculos_para_un_pollo_ud;
+            html += `<div class="card">
+                <div class="card-header collapsible" data-target="analisis-pollo" aria-expanded="true" aria-controls="analisis-pollo">
+                    <span>Análisis Detallado por Pollo</span><i class="material-symbols-rounded icon-toggle">expand_more</i>
+                </div>
+                <div class="card-body collapsible-content" id="analisis-pollo" aria-hidden="false">
+                    <div class="sub-card"><div class="card-header">Pollo Vivo</div><div class="card-body">${createDataListHTML(pollo.pollo_vivo)}</div></div>
+                    <div class="sub-card"><div class="card-header">Pollo en Canal</div><div class="card-body">
+                        <ul class="data-list">
+                            <li><span class="label">Peso en Canal</span><span class="value">${formatWeight(pollo.pollo_canal.peso_pollo_canal_kg)}</span></li>
+                            <li><span class="label">Costo en Canal (ud)</span><span class="value">${formatCurrency(pollo.pollo_canal.costo_pollo_canal_ud)}</span></li>
+                            <li><span class="label">Costo por Kg</span><span class="value highlight">${formatCurrency(pollo.pollo_canal.costo_pollo_canal_kg)}</span></li>
+                        </ul>
+                    </div></div>
+                </div></div>`;
+            
+            html += renderCompositionCard(pollo.pollo_canal.composicion_de_pollo_canal);
+            html += renderCortesCard(pollo.cortes, pollo.pollo_canal.composicion_de_pollo_canal);
+
+            container.innerHTML = html;
+        };
+        
+        const renderCompositionCard = (composicion) => {
+             let composicionHTML = Object.entries(composicion).map(([key, item]) => {
+                const hasSub = item.composicion && Object.keys(item.composicion).length > 0;
+                const name = symbology.composicion_pollo[key] || formatKey(key);
+                return `<div class="sub-card">
+                    <div class="card-header collapsible" data-target="comp-${key}" aria-expanded="false" aria-controls="comp-${key}">
+                        <span>${name} (${item.no_piezas} pz)</span><i class="material-symbols-rounded icon-toggle">expand_more</i>
+                    </div>
+                    <div class="card-body collapsible-content" id="comp-${key}" aria-hidden="true">
+                        <ul class="data-list">
+                            ${item.peso_pieza_kg ? `<li><span class="label">Peso por Pza</span><span class="value">${formatWeight(item.peso_pieza_kg)}</span></li>` : ''}
+                            <li><span class="label">Peso Total</span><span class="value">${formatWeight(item.peso_kg)}</span></li>
+                            <li><span class="label">Costo Total</span><span class="value">${formatCurrency(item.costo_total_ud)}</span></li>
+                            <li><span class="label">Costo por Kg</span><span class="value highlight">${formatCurrency(item.costo_por_kg)}</span></li>
+                        </ul>
+                        ${hasSub ? renderSubComposition(item.composicion) : ''}
+                    </div></div>`;
+            }).join('');
+            
+            return `<div class="card">
+                <div class="card-header collapsible" data-target="composicion-canal" aria-expanded="true" aria-controls="composicion-canal">
+                    <span>Composición del Pollo en Canal</span><i class="material-symbols-rounded icon-toggle">expand_more</i>
+                </div>
+                <div class="card-body collapsible-content" id="composicion-canal" aria-hidden="false">${composicionHTML}</div></div>`;
+        };
+        
+        const renderCortesCard = (cortes, composicionCanal) => {
+            if (!cortes) return '';
+            let cortesHTML = Object.entries(cortes).map(([key, corte]) => {
+                const name = symbology.cortes[key] || formatKey(key);
+                return `<div class="sub-card">
+                    <div class="card-header collapsible" data-target="corte-${key}" aria-expanded="false" aria-controls="corte-${key}">
+                        <span>Corte: ${name}</span><i class="material-symbols-rounded icon-toggle">expand_more</i>
+                    </div>
+                    <div class="card-body collapsible-content" id="corte-${key}" aria-hidden="true">
+                        <ul class="data-list">
+                            <li><span class="label">Nº Piezas</span><span class="value">${corte.no_piezas}</span></li>
+                            <li><span class="label">Peso Total</span><span class="value">${formatWeight(corte.peso_kg_corte)}</span></li>
+                            <li><span class="label">Costo Total</span><span class="value">${formatCurrency(corte.costo_corte)}</span></li>
+                            <li><span class="label">Costo por Kg</span><span class="value highlight">${formatCurrency(corte.costo_kg_corte)}</span></li>
+                        </ul>
+                        ${renderCorteComposition(corte.composicion, composicionCanal)}
+                    </div></div>`;
+            }).join('');
+            
+            return `<div class="card">
+                <div class="card-header collapsible" data-target="analisis-cortes" aria-expanded="false" aria-controls="analisis-cortes">
+                    <span>Análisis de Cortes</span><i class="material-symbols-rounded icon-toggle">expand_more</i>
+                </div>
+                <div class="card-body collapsible-content" id="analisis-cortes" aria-hidden="true">${cortesHTML}</div></div>`;
+        };
+
+        const renderSubComposition = (subComp) => {
+            let subHTML = '<div style="padding: var(--space-s) 0;">';
+            for (const [key, item] of Object.entries(subComp)) {
+                const name = symbology.subproductos[key] || formatKey(key);
+                subHTML += `<div class="sub-card">
+                    <div class="card-header">${name}</div>
+                    <div class="card-body">${createDataListHTML(item)}
+                    ${item.costo_total_ud_referencia ? `<p class="footnote">Nota: El costo de Piel y Hueso ($0.00) se redistribuye en otras piezas. El costo de referencia (${formatCurrency(item.costo_total_ud_referencia)}) es un cálculo del modelo de 'distribución de valor'.</p>` : ''}
+                    </div></div>`;
+            }
+            return subHTML + '</div>';
+        };
+        
+        const renderCorteComposition = (corteComp, composicionCanal) => {
+            let html = '<div class="sub-card"><div class="card-header">Composición Detallada del Corte</div><div class="card-body">';
+            for (const [key, item] of Object.entries(corteComp)) {
+                const name = symbology.subproductos[key] || symbology.composicion_pollo[key] || formatKey(key);
+                html += `<div class="mini-card">
+                    <div class="mini-card-header">
+                        <span>${name} (${item.no_piezas} pz)</span>
+                    </div>
+                    <ul class="data-list" style="padding: 0 var(--space-m) var(--space-s);">
+                        <li><span class="label">Peso Aportado</span><span>${formatWeight(item.peso_kg)}</span></li>
+                        <li><span class="label">Costo Aportado</span><span>${formatCurrency(item.costo)}</span></li>
+                    </ul>
+                </div>`;
+            }
+            return html + '</div></div>';
+        };
+
+        // ===================================================================
+        //                         MANEJO DE INTERACCIÓN (Sin cambios)
+        // ===================================================================
+
+        const initCollapsibles = () => {
+            document.body.addEventListener('click', (event) => {
+                const trigger = event.target.closest('.collapsible');
+                if (trigger) {
+                    const contentId = trigger.getAttribute('aria-controls');
+                    const content = document.getElementById(contentId);
+                    if (content) {
+                        const isExpanded = trigger.getAttribute('aria-expanded') === 'true';
+                        
+                        trigger.setAttribute('aria-expanded', !isExpanded);
+                        content.setAttribute('aria-hidden', isExpanded);
+                        
+                        if (!isExpanded) {
+                            setTimeout(() => {
+                                trigger.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 500); 
+                        }
+                    }
+                }
+            });
+        };
+        
+        const initToolbar = () => {
+            const mainContent = document.getElementById('report-container');
+            const loader = document.getElementById('loader');
+            const carga = data.cargas[cargaIdToShow];
+
+            if (!carga) {
+                console.error("Error: Los datos de la carga no están disponibles.");
+                document.querySelectorAll('.tool-button').forEach(btn => btn.disabled = true);
+                return;
+            }
+            
+            const showMessage = (message, isError = false) => {
+                console.log(isError ? `ERROR: ${message}` : `INFO: ${message}`);
+            };
+
+            const exportAction = (exporter) => {
+                loader.classList.add('show');
+                setTimeout(async () => {
+                    try {
+                        // Antes de capturar, forzamos temporalmente el modo CLARO 
+                        const originalTheme = document.documentElement.getAttribute('data-theme');
+                        document.documentElement.setAttribute('data-theme', 'light');
+                        
+                        const canvas = await html2canvas(mainContent, { scale: 2, useCORS: true });
+                        
+                        // Restauramos el tema original después de la captura
+                        if (originalTheme) {
+                            document.documentElement.setAttribute('data-theme', originalTheme);
+                        } else {
+                            document.documentElement.removeAttribute('data-theme');
+                        }
+
+                        if (!canvas) {
+                            throw new Error("No se pudo generar la imagen del reporte.");
+                        }
+                        await exporter(canvas);
+                        showMessage("Archivo generado exitosamente.", false);
+                    } catch (error) {
+                        showMessage(`Error al generar el archivo: ${error.message}`, true);
+                    } finally {
+                        loader.classList.remove('show');
+                    }
+                }, 100);
+            };
+
+            // 1. Exportar a PNG
+            document.getElementById('btn-png').addEventListener('click', () => exportAction(canvas => {
+                return new Promise((resolve, reject) => {
+                    const dataURL = canvas.toDataURL('image/png');
+                    if (!dataURL || dataURL.length < 100) { 
+                        reject(new Error("La URL de la imagen generada está vacía o es inválida."));
+                        return;
+                    }
+
+                    const link = document.createElement('a');
+                    link.download = `analisis-carga-${cargaIdToShow}.png`;
+                    link.href = dataURL;
+                    link.click();
+                    resolve();
+                });
+            }));
+
+            // 2. Exportar a PDF
+            document.getElementById('btn-pdf').addEventListener('click', () => exportAction(canvas => {
+                return new Promise((resolve, reject) => {
+                    if (typeof jsPDF === 'undefined') {
+                        reject(new Error("La librería jsPDF no está cargada correctamente."));
+                        return;
+                    }
+                    
+                    const imgData = canvas.toDataURL('image/jpeg', 1.0); 
+                    const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+                    const pdfWidth = pdf.internal.pageSize.getWidth();
+                    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                    const pageHeight = pdf.internal.pageSize.getHeight();
+                    
+                    let position = 0;
+                    let heightLeft = pdfHeight;
+                    
+                    while (heightLeft > 0) {
+                        if (position !== 0) {
+                            pdf.addPage();
+                        }
+                        
+                        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+                        
+                        heightLeft -= pageHeight;
+                        position -= pageHeight; 
+
+                        if (heightLeft > 0) {
+                             position += 5; 
+                        }
+                    }
+                    
+                    pdf.save(`analisis-carga-${cargaIdToShow}.pdf`);
+                    resolve();
+                });
+            }));
+
+            // 3. Compartir en WhatsApp
+            document.getElementById('btn-whatsapp').addEventListener('click', () => {
+                try {
+                    const resumenData = {
+                        id: cargaIdToShow,
+                        fecha: carga.info_carga.fecha_llegada || 'N/A',
+                        costo: carga.calculos.calculos_para_carga.costo_total_carga || 0
+                    };
+
+                    const summary = [
+                        `*Análisis de Carga de Pollo*`,
+                        `*ID Carga:* ${resumenData.id}`,
+                        `*Fecha:* ${resumenData.fecha}`,
+                        `*Costo Total:* ${formatCurrency(resumenData.costo)}`
+                    ].join('\n');
+
+                    const encodedSummary = encodeURIComponent(summary);
+                    const whatsappUrl = `https://wa.me/?text=${encodedSummary}`;
+
+                    if (navigator.share) {
+                        navigator.share({
+                            title: 'Análisis de Carga de Pollo',
+                            text: summary
+                        }).catch(error => {
+                            if (error.name !== 'AbortError') {
+                                window.open(whatsappUrl, '_blank');
+                                showMessage("Web Share falló, abriendo en nueva pestaña.", false);
+                            }
+                        });
+                    } else {
+                        window.open(whatsappUrl, '_blank');
+                    }
+                    
+                } catch (error) {
+                    showMessage(`Error al compartir por WhatsApp: ${error.message}`, true);
+                }
+            });
+        };
+        
+        // ===================================================================
+        //                         PWA Y SERVICE WORKER
+        // ===================================================================
+        
+        /**
+         * Configura el manifest para la PWA, utilizando URLs de imágenes placeholder.
+         */
+        const setupPWA = () => {
+            const manifest = {
+                "name": "Análisis de Carga de Pollo",
+                "short_name": "Análisis Carga",
+                "start_url": ".",
+                "display": "standalone",
+                "background_color": "#f8f9fa",
+                "theme_color": "#6D9773",
+                "description": "Análisis de costos y composición de cargas de pollo, con capacidad offline.",
+                // Referencias a Placeholders de Google para iconos.
+                "icons": [
+                    {
+                        "src": "https://placehold.co/192x192/6D9773/ffffff?text=PWA",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                        "purpose": "any"
+                    },
+                    {
+                        "src": "https://placehold.co/512x512/6D9773/ffffff?text=PWA",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "maskable"
+                    }
+                ]
+            };
+            const manifestURL = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+            document.querySelector('#manifest').setAttribute('href', manifestURL);
+        };
+
+        /**
+         * Registra el Service Worker externo (sw.js).
+         */
+        const registerServiceWorker = () => {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js') // Apunta al archivo sw.js que generaremos
+                    .then(reg => console.log('Service Worker Registrado Exitosamente:', reg.scope))
+                    .catch(err => console.error('Error al Registrar el Service Worker:', err));
+            } else {
+                console.log('El navegador no soporta Service Workers.');
+            }
+        };
+        
+        // ===================================================================
+        //                             INICIALIZACIÓN
+        // ===================================================================
+        
+        initTheme(); 
+        setupPWA();
+        renderReport(cargaIdToShow);
+        initCollapsibles();
+        initToolbar();
+        registerServiceWorker(); // Llama a la nueva función de registro
+    });
+    </script>
+</body>
+</html>
+
+
